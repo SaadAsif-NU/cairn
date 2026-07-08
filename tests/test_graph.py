@@ -177,3 +177,24 @@ class TestResolveAliases:
         # "engine" is the last token of two entities, so it must not merge.
         assert g.resolve_aliases() == 0
         assert g.has_entity("engine")
+
+    def test_chain_resolves_to_fixpoint(self) -> None:
+        # "Neumann" is ambiguous until "von Neumann" folds into the full name;
+        # a single resolve_aliases call should collapse all three.
+        g = KnowledgeGraph()
+        g.add_relation("John von Neumann", "EDVAC", "designed")
+        g.add_entity("von Neumann", count=2)
+        g.add_entity("Neumann", count=1)
+        merged = g.resolve_aliases()
+        assert merged == 2
+        assert g.has_entity("john von neumann")
+        assert not g.has_entity("von neumann")
+        assert not g.has_entity("neumann")
+
+    def test_ignores_overlong_span(self) -> None:
+        # A five-token extraction artifact must not swallow a clean short name.
+        g = KnowledgeGraph()
+        g.add_entity("Second World War Grace Hopper")
+        g.add_entity("Grace Hopper", count=3)
+        assert g.resolve_aliases() == 0
+        assert g.has_entity("grace hopper")

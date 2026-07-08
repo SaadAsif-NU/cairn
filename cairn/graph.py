@@ -23,6 +23,12 @@ GENERIC_TYPE = "ENTITY"
 _SPECIFIC_OVER_GENERIC = frozenset({GENERIC_TYPE, "CONCEPT"})
 
 
+def _is_prefix_or_suffix(short: list[str], long: list[str]) -> bool:
+    """Whether ``short`` is a leading or trailing run of tokens of ``long``."""
+    n = len(short)
+    return short == long[:n] or short == long[-n:]
+
+
 @dataclass
 class Entity:
     """A graph node: a named thing mentioned in the corpus."""
@@ -204,31 +210,40 @@ class KnowledgeGraph:
             self._adjacency[target].add(source)
 
     def resolve_aliases(self) -> int:
-        """Merge single-token entities into the fuller name they abbreviate.
+        """Merge partial names into the fuller name they abbreviate.
 
-        A lone surname ("Turing") or given name ("Ada") is folded into a
-        multi-token entity that ends or begins with that token ("Alan Turing",
-        "Ada Lovelace"), but only when exactly one such entity exists, so an
-        ambiguous token is left untouched. Returns the number of merges made.
+        A short name folds into a longer entity whose tokens it is a prefix or
+        suffix of ("Turing" and "von Neumann" both into "John von Neumann"), but
+        only when exactly one such entity exists, so an ambiguous fragment is
+        left untouched. The pass repeats to a fixpoint, so a chain resolves in
+        one call ("von Neumann" merges first, then "Neumann" is unambiguous).
+        Overlong candidate spans (more than four tokens) are treated as
+        extraction noise and never used as merge targets. Returns the total
+        number of merges made.
         """
-        multi = [e for e in self._entities.values() if len(e.key.split()) > 1]
+        total = 0
+        while True:
+            merged = self._resolve_pass()
+            total += merged
+            if merged == 0:
+                return total
+
+    def _resolve_pass(self) -> int:
         merged = 0
         for entity in list(self._entities.values()):
-            if entity.key not in self._entities:  # already merged away
+            if entity.key not in self._entities:  # already merged away this pass
                 continue
-            tokens = entity.key.split()
-            if len(tokens) != 1:
-                continue
-            token = tokens[0]
-            matches = [
-                m
-                for m in multi
-                if m.key in self._entities
-                and m.key != entity.key
-                and token in (m.key.split()[0], m.key.split()[-1])
+            short = entity.key.split()
+            candidates = [
+                other
+                for other in self._entities.values()
+                if other.key != entity.key
+                and other.key in self._entities
+                and len(short) < len(other.key.split()) <= 4
+                and _is_prefix_or_suffix(short, other.key.split())
             ]
-            if len(matches) == 1:
-                self.merge_entity(entity.key, matches[0].key, prefer_name=matches[0].name)
+            if len(candidates) == 1:
+                self.merge_entity(entity.key, candidates[0].key, prefer_name=candidates[0].name)
                 merged += 1
         return merged
 

@@ -1,6 +1,6 @@
 Grace Hopper was a computer scientist and United States Navy rear admiral born in New York in 1906. She was a pioneer of computer programming and one of the first people to work on large digital computers.
 
-During the Second World War Grace Hopper joined the Navy and was assigned to the Bureau of Ordnance Computation at Harvard University. There she programmed the Harvard Mark One, an early electromechanical computer built by Howard Aiken. Hopper wrote some of the first programs for the machine.
+During the Second World War, Grace Hopper joined the Navy and was assigned to the Bureau of Ordnance Computation at Harvard University. There she programmed the Harvard Mark One, an early electromechanical computer built by Howard Aiken. Hopper wrote some of the first programs for the machine.
 
 Grace Hopper believed that programs should be written in words rather than in numeric machine code. She developed the first compiler, a program that translates human readable instructions into machine code. Her work led directly to COBOL, a programming language designed for business that made computers accessible to people who were not mathematicians.
 

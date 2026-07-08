@@ -122,3 +122,58 @@ class TestSerialization:
         g = KnowledgeGraph()
         g.add_relation("A", "B", "knows")
         assert "entities=2" in repr(g)
+
+
+class TestMergeEntity:
+    def test_transfers_evidence(self) -> None:
+        g = KnowledgeGraph()
+        g.add_entity("Turing", chunk_id="c0", count=3)
+        g.add_entity("Alan Turing", chunk_id="c1", count=2)
+        g.merge_entity("turing", "alan turing", prefer_name="Alan Turing")
+        assert not g.has_entity("turing")
+        merged = g.get_entity("alan turing")
+        assert merged.mentions == 5
+        assert merged.chunk_ids == {"c0", "c1"}
+        assert merged.name == "Alan Turing"  # pinned despite "Turing" being frequent
+
+    def test_repoints_relations_and_drops_self_loops(self) -> None:
+        g = KnowledgeGraph()
+        g.add_relation("Turing", "Bombe", "designed")
+        g.add_relation("Alan Turing", "Turing", "same as")  # becomes a self-loop
+        g.merge_entity("turing", "alan turing")
+        assert g.neighbors("alan turing") == {"bombe"}
+        assert all(r.source != r.target for r in g.relations())
+
+    def test_merges_duplicate_edges(self) -> None:
+        g = KnowledgeGraph()
+        g.add_relation("Turing", "Bombe", "designed", weight=1)
+        g.add_relation("Alan Turing", "Bombe", "designed", weight=1)
+        g.merge_entity("turing", "alan turing")
+        edges = g.relations_between("alan turing", "bombe")
+        assert len(edges) == 1
+        assert edges[0].weight == 2
+
+    def test_noop_on_missing(self) -> None:
+        g = KnowledgeGraph()
+        g.add_entity("A")
+        g.merge_entity("a", "missing")  # should not raise
+        assert g.has_entity("a")
+
+
+class TestResolveAliases:
+    def test_merges_unique_surname(self) -> None:
+        g = KnowledgeGraph()
+        g.add_relation("Ada Lovelace", "Analytical Engine", "wrote for")
+        g.add_entity("Lovelace", count=2)
+        assert g.resolve_aliases() == 1
+        assert not g.has_entity("lovelace")
+        assert g.has_entity("ada lovelace")
+
+    def test_leaves_ambiguous_token(self) -> None:
+        g = KnowledgeGraph()
+        g.add_entity("Analytical Engine")
+        g.add_entity("Difference Engine")
+        g.add_entity("Engine", count=1)
+        # "engine" is the last token of two entities, so it must not merge.
+        assert g.resolve_aliases() == 0
+        assert g.has_entity("engine")

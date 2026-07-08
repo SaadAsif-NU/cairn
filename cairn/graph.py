@@ -152,6 +152,86 @@ class KnowledgeGraph:
             if (r.source == a and r.target == b) or (r.source == b and r.target == a)
         ]
 
+    # -- coreference ----------------------------------------------------
+
+    def merge_entity(self, src_key: str, dst_key: str, prefer_name: str | None = None) -> None:
+        """Fold entity ``src_key`` into ``dst_key``, moving all its evidence.
+
+        Mentions, source chunks, and aliases transfer to the destination; every
+        relation touching the source is repointed (self-loops dropped, duplicate
+        edges merged by summing weight). ``prefer_name`` pins the display name so
+        a merge into "Alan Turing" is not renamed by a more frequent "Turing".
+        """
+        if src_key == dst_key or src_key not in self._entities or dst_key not in self._entities:
+            return
+        src = self._entities[src_key]
+        dst = self._entities[dst_key]
+
+        dst.mentions += src.mentions
+        dst.chunk_ids |= src.chunk_ids
+        for surface, count in src.alias_counts.items():
+            dst.register_alias(surface, count)
+        if src.type != GENERIC_TYPE and dst.type in _SPECIFIC_OVER_GENERIC:
+            dst.type = src.type
+        if prefer_name is not None:
+            dst.name = prefer_name
+
+        remapped: dict[tuple[str, str, str], Relation] = {}
+        for (source, target, label), relation in self._relations.items():
+            new_source = dst_key if source == src_key else source
+            new_target = dst_key if target == src_key else target
+            if new_source == new_target:
+                continue  # self-loop after the merge
+            edge_key = (new_source, new_target, label)
+            existing = remapped.get(edge_key)
+            if existing is None:
+                remapped[edge_key] = Relation(
+                    source=new_source,
+                    target=new_target,
+                    label=label,
+                    weight=relation.weight,
+                    chunk_ids=set(relation.chunk_ids),
+                )
+            else:
+                existing.weight += relation.weight
+                existing.chunk_ids |= relation.chunk_ids
+        self._relations = remapped
+
+        del self._entities[src_key]
+        self._adjacency = {key: set() for key in self._entities}
+        for source, target, _label in self._relations:
+            self._adjacency[source].add(target)
+            self._adjacency[target].add(source)
+
+    def resolve_aliases(self) -> int:
+        """Merge single-token entities into the fuller name they abbreviate.
+
+        A lone surname ("Turing") or given name ("Ada") is folded into a
+        multi-token entity that ends or begins with that token ("Alan Turing",
+        "Ada Lovelace"), but only when exactly one such entity exists, so an
+        ambiguous token is left untouched. Returns the number of merges made.
+        """
+        multi = [e for e in self._entities.values() if len(e.key.split()) > 1]
+        merged = 0
+        for entity in list(self._entities.values()):
+            if entity.key not in self._entities:  # already merged away
+                continue
+            tokens = entity.key.split()
+            if len(tokens) != 1:
+                continue
+            token = tokens[0]
+            matches = [
+                m
+                for m in multi
+                if m.key in self._entities
+                and m.key != entity.key
+                and token in (m.key.split()[0], m.key.split()[-1])
+            ]
+            if len(matches) == 1:
+                self.merge_entity(entity.key, matches[0].key, prefer_name=matches[0].name)
+                merged += 1
+        return merged
+
     # -- serialization --------------------------------------------------
 
     def to_dict(self) -> dict[str, object]:

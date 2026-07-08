@@ -10,8 +10,10 @@ the prose while keeping the same graph-grounded evidence.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from cairn.algorithms import communities, pagerank
@@ -84,6 +86,29 @@ class GraphRAG:
         """Convenience builder from raw strings (ids assigned by position)."""
         documents = [Document(id=f"doc{i}", text=text) for i, text in enumerate(texts)]
         return cls.build(documents, **kwargs)
+
+    # -- persistence ----------------------------------------------------
+
+    def save(self, path: str | Path) -> None:
+        """Persist the graph and its chunk texts to a directory.
+
+        PageRank and communities are cheap and deterministic, so they are
+        recomputed on load rather than stored.
+        """
+        directory = Path(path)
+        directory.mkdir(parents=True, exist_ok=True)
+        self.graph.save(directory / "graph.json")
+        (directory / "chunks.json").write_text(
+            json.dumps(self.chunk_texts, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    @classmethod
+    def load(cls, path: str | Path) -> GraphRAG:
+        """Load an engine previously written by :meth:`save`."""
+        directory = Path(path)
+        graph = KnowledgeGraph.load(directory / "graph.json")
+        chunk_texts = json.loads((directory / "chunks.json").read_text(encoding="utf-8"))
+        return cls(graph, chunk_texts)
 
     # -- querying -------------------------------------------------------
 
@@ -197,6 +222,51 @@ class GraphRAG:
                 }
             )
         return {"nodes": nodes, "edges": edges, "path": list(retrieval.reasoning_path)}
+
+    def graph_payload(self, max_nodes: int | None = None) -> dict[str, Any]:
+        """The whole graph as nodes and edges for the explorer's first render.
+
+        Nodes carry their PageRank score and community so the UI can size and
+        colour them. When ``max_nodes`` is set, only the highest-ranked entities
+        (and edges between them) are kept, so a large corpus still renders.
+        """
+        ranked = sorted(
+            self.graph.entities(), key=lambda e: self.pagerank.get(e.key, 0.0), reverse=True
+        )
+        if max_nodes is not None:
+            ranked = ranked[:max_nodes]
+        keep = {entity.key for entity in ranked}
+        nodes = [
+            {
+                "id": entity.key,
+                "name": entity.name,
+                "type": entity.type,
+                "score": round(self.pagerank.get(entity.key, 0.0), 6),
+                "community": self.communities.get(entity.key, 0),
+                "mentions": entity.mentions,
+            }
+            for entity in ranked
+        ]
+        edges = [
+            {
+                "source": relation.source,
+                "target": relation.target,
+                "label": relation.label,
+                "weight": relation.weight,
+            }
+            for relation in self.graph.relations()
+            if relation.source in keep and relation.target in keep
+        ]
+        return {"nodes": nodes, "edges": edges}
+
+    def stats(self) -> dict[str, Any]:
+        """Corpus and graph counts for an info panel."""
+        return {
+            "entities": self.graph.num_entities,
+            "relations": self.graph.num_relations,
+            "chunks": len(self.chunk_texts),
+            "communities": len(set(self.communities.values())),
+        }
 
     # -- helpers --------------------------------------------------------
 

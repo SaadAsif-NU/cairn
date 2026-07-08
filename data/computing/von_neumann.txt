@@ -1,0 +1,7 @@
+John von Neumann was a mathematician born in Budapest, Hungary, in 1903. He made contributions to mathematics, physics, economics, and computing, and he worked at the Institute for Advanced Study in Princeton.
+
+In 1945 von Neumann wrote the First Draft of a Report on the EDVAC. In it he described a design in which a computer stores its instructions and its data in the same memory. This idea is now called the von Neumann architecture, and nearly every modern computer follows it.
+
+Von Neumann was a consultant on the ENIAC, one of the first general purpose electronic computers, built at the University of Pennsylvania by John Mauchly and J. Presper Eckert. The lessons of the ENIAC shaped his design for the EDVAC, its successor.
+
+Von Neumann built on the theoretical work of Alan Turing. A machine following the von Neumann architecture can act as a universal Turing machine, connecting the practical design of computers to Turing's theory of computation.

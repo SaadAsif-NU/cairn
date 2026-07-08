@@ -1,0 +1,7 @@
+Alan Turing was a mathematician and logician born in London, England, in 1912. He is widely considered a founder of computer science and artificial intelligence.
+
+In 1936 Alan Turing published a paper describing an abstract machine, later called the Turing machine, that could carry out any computation that could be specified by an algorithm. The Turing machine gave a precise definition of what it means for a function to be computable, and it remains a foundation of the theory of computation.
+
+During the Second World War, Turing worked at Bletchley Park, the center of British codebreaking. There he designed the Bombe, an electromechanical machine that helped break the Enigma cipher used by Germany. His work at Bletchley Park is credited with shortening the war and saving many lives.
+
+After the war Turing worked on early electronic computers and on the question of machine intelligence. In 1950 he proposed the Turing test, a way to judge whether a machine can think. Turing admired the ideas of Charles Babbage and Ada Lovelace, and he addressed Lovelace's objection that a machine could only do what it was told.

@@ -1,0 +1,7 @@
+Ada Lovelace was a mathematician born in London, England, in 1815. She was the daughter of the poet Lord Byron, though she was raised by her mother, Anne Isabella Milbanke, who encouraged her study of mathematics and logic.
+
+In 1833 Ada Lovelace met Charles Babbage, a mathematician and inventor who had designed a mechanical computer called the Analytical Engine. Babbage became her mentor and friend. Lovelace was fascinated by the Analytical Engine and its potential to go beyond mere calculation.
+
+In 1843 Ada Lovelace translated an article on the Analytical Engine written by the engineer Luigi Menabrea. To the translation she added a long set of notes of her own. In these notes Lovelace described a method for the Analytical Engine to compute Bernoulli numbers. This description is often regarded as the first algorithm intended to be carried out by a machine, and for this reason Ada Lovelace is frequently called the first computer programmer.
+
+Lovelace also argued that the Analytical Engine could manipulate symbols and even compose music, not just crunch numbers. This idea of a general purpose machine anticipated modern computing by a century.

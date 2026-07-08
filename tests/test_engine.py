@@ -87,3 +87,43 @@ class TestQuery:
         answer = rag.query("Who designed the Analytical Engine?", answerer=fake_answerer)
         assert answer.text == "LLM answer"
         assert "Reasoning path" in seen["context"]  # graph evidence passed through
+
+
+class TestGraphPayload:
+    def test_full_payload_shape(self, rag: GraphRAG) -> None:
+        payload = rag.graph_payload()
+        assert len(payload["nodes"]) == rag.graph.num_entities
+        assert all(
+            {"id", "name", "type", "score", "community", "mentions"} <= set(n)
+            for n in payload["nodes"]
+        )
+        assert all({"source", "target", "label", "weight"} <= set(e) for e in payload["edges"])
+
+    def test_max_nodes_keeps_top_ranked(self, rag: GraphRAG) -> None:
+        payload = rag.graph_payload(max_nodes=3)
+        assert len(payload["nodes"]) == 3
+        # Every edge stays within the retained node set.
+        kept = {n["id"] for n in payload["nodes"]}
+        assert all(e["source"] in kept and e["target"] in kept for e in payload["edges"])
+
+    def test_stats(self, rag: GraphRAG) -> None:
+        stats = rag.stats()
+        assert stats["entities"] == rag.graph.num_entities
+        assert stats["relations"] == rag.graph.num_relations
+        assert stats["chunks"] >= 1
+        assert stats["communities"] >= 1
+
+
+class TestPersistence:
+    def test_save_and_load_roundtrip(self, rag: GraphRAG, tmp_path) -> None:  # type: ignore[no-untyped-def]
+        rag.save(tmp_path / "bundle")
+        restored = GraphRAG.load(tmp_path / "bundle")
+        assert restored.graph.num_entities == rag.graph.num_entities
+        assert restored.chunk_texts == rag.chunk_texts
+
+    def test_reloaded_answers_match(self, rag: GraphRAG, tmp_path) -> None:  # type: ignore[no-untyped-def]
+        question = "How are Ada Lovelace and the Analytical Engine connected?"
+        before = rag.query(question).text
+        rag.save(tmp_path / "bundle")
+        after = GraphRAG.load(tmp_path / "bundle").query(question).text
+        assert before == after

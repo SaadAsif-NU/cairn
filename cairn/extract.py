@@ -29,6 +29,29 @@ _ENTITY_RE = re.compile(rf"{_CAP}(?:\s+(?:(?:{_CONNECTORS})\s+)?{_CAP})*")
 
 # Words that begin a sentence but are not entities on their own.
 _DETERMINERS = frozenset({"the", "a", "an"})
+
+#: Sentence-opening function words that can sit directly in front of a proper
+#: noun ("Like Ada Lovelace", "After Turing") and get glued into its span. They
+#: are never the start of a real entity name, so they are trimmed off the front.
+_LEADING_TRIM = _DETERMINERS | frozenset(
+    {
+        "like",
+        "after",
+        "before",
+        "since",
+        "although",
+        "though",
+        "when",
+        "while",
+        "because",
+        "there",
+        "here",
+        "then",
+        "later",
+        "meanwhile",
+        "during",
+    }
+)
 _SENTENCE_STARTERS = frozenset(
     {
         "the",
@@ -210,6 +233,7 @@ def build_graph(chunks: list[Chunk], extractor: Extractor | None = None) -> Know
             graph.add_entity(entity.surface, entity.type, chunk_id=chunk.id)
         for relation in extraction.relations:
             graph.add_relation(relation.source, relation.target, relation.label, chunk_id=chunk.id)
+    graph.resolve_aliases()  # fold lone surnames into their full-name entity
     return graph
 
 
@@ -223,7 +247,7 @@ def _find_entities(text: str) -> list[EntitySpan]:
     for match in _ENTITY_RE.finditer(text):
         surface = match.group(0)
         start = match.start()
-        surface, start = _trim_leading_determiner(surface, start)
+        surface, start = _trim_leading(surface, start)
         trimmed = surface.rstrip(".,;:!?\"'")
         surface = trimmed or surface
         if not _is_entity(surface, start, text):
@@ -236,10 +260,13 @@ def _find_entities(text: str) -> list[EntitySpan]:
     return spans
 
 
-def _trim_leading_determiner(surface: str, start: int) -> tuple[str, int]:
+def _trim_leading(surface: str, start: int) -> tuple[str, int]:
+    """Strip leading determiners and sentence-opener words from a span."""
     parts = surface.split(" ", 1)
-    if len(parts) == 2 and parts[0].lower() in _DETERMINERS:
-        return parts[1], start + len(parts[0]) + 1
+    while len(parts) == 2 and parts[0].lower() in _LEADING_TRIM:
+        start += len(parts[0]) + 1
+        surface = parts[1]
+        parts = surface.split(" ", 1)
     return surface, start
 
 

@@ -1,0 +1,7 @@
+Charles Babbage was a mathematician and inventor born in London, England, in 1791. He is best known for originating the concept of a programmable computer. Babbage was a founder of the Royal Astronomical Society and held the position of Lucasian Professor of Mathematics at the University of Cambridge.
+
+Babbage designed the Difference Engine, a mechanical calculator built to compute polynomial functions and print mathematical tables automatically. Frustrated by errors in hand-computed tables, he wanted a machine that could produce reliable results without human mistakes.
+
+Babbage later conceived the Analytical Engine, a far more ambitious design. The Analytical Engine had a mill, which performed arithmetic, and a store, which held numbers. It was to be programmed with punched cards, an idea Babbage borrowed from the Jacquard loom. Because it had a separate store and mill, the Analytical Engine anticipated the modern separation of memory and processor.
+
+Babbage never finished building the Analytical Engine, but his designs influenced later pioneers. Ada Lovelace, who worked closely with Babbage, wrote the notes that made the machine famous.

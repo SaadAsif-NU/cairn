@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>cairn graph explorer</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">▲</span>
+        <div>
+          <div class="name">cairn</div>
+          <div class="tag">GraphRAG knowledge explorer</div>
+        </div>
+      </div>
+
+      <form id="ask-form" class="ask">
+        <input
+          id="question"
+          type="text"
+          placeholder="Ask a question about the corpus..."
+          autocomplete="off"
+        />
+        <button type="submit" class="btn primary">Ask</button>
+      </form>
+
+      <div class="samples" id="samples"></div>
+
+      <div id="answer" class="answer hidden">
+        <h3>Answer</h3>
+        <p id="answer-text"></p>
+        <div id="answer-path" class="path"></div>
+        <details id="answer-sources" class="sources">
+          <summary>Sources</summary>
+          <div id="sources-list"></div>
+        </details>
+      </div>
+
+      <div class="meta">
+        <div id="stats" class="stats"></div>
+        <div class="legend">
+          <span class="dot seed"></span> seed
+          <span class="dot path"></span> reasoning path
+          <span class="dot dim"></span> other
+        </div>
+        <button id="reset" class="btn ghost">Reset view</button>
+      </div>
+
+      <a class="repo" href="https://github.com/SaadAsif-NU/cairn" target="_blank" rel="noreferrer">
+        github.com/SaadAsif-NU/cairn
+      </a>
+    </aside>
+
+    <main class="stage">
+      <canvas id="graph"></canvas>
+      <div id="tooltip" class="tooltip hidden"></div>
+      <div id="loading" class="loading">building knowledge graph...</div>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

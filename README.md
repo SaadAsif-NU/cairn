@@ -56,43 +56,100 @@ LLM-backed extractor (for sharper entities and relations) plugs into the same
 
 ## Quickstart
 
+Install it once:
+
 ```bash
 git clone https://github.com/SaadAsif-NU/cairn.git
 cd cairn
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest
 ```
 
-Turn text into a knowledge graph:
+### Explore it in your browser (easiest)
+
+Launch the graph explorer, then open the link it prints:
+
+```bash
+cairn serve
+```
+
+```
+cairn graph explorer on http://127.0.0.1:8000  (Ctrl+C to stop)
+```
+
+Open **http://127.0.0.1:8000**. A knowledge graph built from a bundled corpus on
+the history of computing is already rendered as an interactive, force-directed
+graph. Then:
+
+1. Drag nodes around, scroll to zoom, hover for entity details.
+2. Click a **sample question**, or type your own, and press **Ask**.
+3. The graph dims to the **retrieved subgraph** and animates the **reasoning
+   path**, while the answer and its sources appear on the left.
+
+To explore your own documents, point it at text files:
+
+```bash
+cairn serve --docs path/to/your_docs/
+```
+
+### Ask questions from the terminal
+
+```bash
+cairn ask "How are Ada Lovelace and the Analytical Engine connected?" --docs data/computing
+```
+
+```
+In 1843 Ada Lovelace described a method for the Analytical Engine to compute
+Bernoulli numbers. (Reasoning path: Ada Lovelace -[described method]-> Analytical Engine)
+
+reasoning path: Ada Lovelace -> Analytical Engine
+sources:
+  - In 1843 Ada Lovelace translated an article on the Analytical Engine ...
+```
+
+Build a graph once and reuse it: `cairn build --docs data/computing --out graph/`
+then `cairn ask "..." --graph graph/`.
+
+### Use it as a library
 
 ```python
-from cairn import Document, chunk_document, build_graph
+from cairn import GraphRAG
 
-doc = Document(
-    id="ada",
-    title="Ada Lovelace",
-    text=(
-        "Ada Lovelace was an English mathematician. "
-        "She worked with Charles Babbage on the Analytical Engine. "
-        "Charles Babbage designed the Analytical Engine in London."
-    ),
-)
+rag = GraphRAG.from_texts([
+    "Ada Lovelace worked with Charles Babbage on the Analytical Engine. "
+    "She wrote the first algorithm intended for the Analytical Engine.",
+    "Charles Babbage designed the Analytical Engine, a mechanical computer.",
+])
 
-graph = build_graph(chunk_document(doc))
-print(graph)  # KnowledgeGraph(entities=5, relations=4)
-
-for relation in graph.relations():
-    source = graph.get_entity(relation.source).name
-    target = graph.get_entity(relation.target).name
-    print(f"{source} --[{relation.label}]--> {target}")
-# Charles Babbage --[designed]--> Analytical Engine
-# ...
+answer = rag.query("How are Ada Lovelace and the Analytical Engine connected?")
+print(answer.text)
+print(" -> ".join(answer.path))          # Ada Lovelace -> Analytical Engine
+print(answer.reasoning)                   # Ada Lovelace -[wrote first algorithm]-> Analytical Engine
 ```
 
-The graph is a plain, inspectable object: `graph.neighbors(key)`,
-`graph.relations_of(key)`, `graph.degree(key)`, and `graph.save("g.json")` /
-`KnowledgeGraph.load("g.json")` for the round trip.
+Every answer carries its `path` through the graph, the `citations` it drew on,
+and a `subgraph` payload that drives the explorer. The underlying graph is a
+plain, inspectable object too: `graph.neighbors(key)`, `graph.relations_of(key)`,
+and `graph.save("g.json")` / `KnowledgeGraph.load("g.json")`.
+
+## The graph explorer
+
+`cairn serve` renders the knowledge graph with a force-directed layout that is
+hand-rolled on a canvas, in keeping with the from-scratch engine: nodes are
+sized by their PageRank importance and coloured by community, and you can drag,
+zoom, and pan.
+
+![The cairn graph explorer](docs/explorer.png)
+
+Ask a question and the view answers it visually: the graph dims to the retrieved
+subgraph, the reasoning path lights up and animates between the key entities, and
+the grounded answer with its sources appears alongside.
+
+![A query highlighting the retrieved subgraph and reasoning path](docs/explorer-query.png)
+
+> The explorer is an optional extra so the core engine stays dependency-free.
+> `pip install -e ".[dev]"` (above) already includes it; a minimal install would
+> add it with `pip install "cairn-rag[server]"`.
 
 ## Design notes
 
@@ -112,11 +169,12 @@ The graph is a plain, inspectable object: `graph.neighbors(key)`,
 - [x] **Documents and chunking**: sentence-aware, overlapping chunks
 - [x] **Knowledge graph**: from-scratch mergeable graph with typed, weighted, evidence-carrying edges and JSON persistence
 - [x] **Offline extraction**: rule-based entity and relation extractor, no model or key required
+- [x] **Coreference**: fold lone surnames into their full-name entity (Turing into Alan Turing)
 - [x] **Embeddings**: a deterministic hashing vectorizer with cosine similarity
-- [ ] **Graph algorithms**: PageRank, shortest-path reasoning, community detection (all from scratch)
-- [ ] **Hybrid retrieval**: seed entities by vector + keyword, expand over the graph, answer with a reasoning path
-- [ ] **Optional LLM layer**: sharper extraction and generated answers, offline fallback preserved
-- [ ] **Graph explorer**: an interactive, force-directed web UI that highlights the retrieved subgraph and animates the reasoning path
+- [x] **Graph algorithms**: PageRank, shortest-path reasoning, community detection (all from scratch)
+- [x] **Hybrid retrieval**: seed entities by vector + keyword, expand over the graph, answer with a reasoning path
+- [x] **Optional LLM layer**: sharper extraction and generated answers, offline fallback preserved
+- [x] **Graph explorer**: an interactive, force-directed web UI that highlights the retrieved subgraph and animates the reasoning path
 
 ## Project layout
 
@@ -125,10 +183,18 @@ cairn/
   text.py         # tokenizer, sentence splitter, stable hash, stopwords
   document.py     # Document, Chunk, sentence-aware chunking
   embedding.py    # hashing vectorizer + cosine similarity
-  graph.py        # KnowledgeGraph: entities, relations, adjacency, save/load
+  graph.py        # KnowledgeGraph: entities, relations, adjacency, merge, save/load
   extract.py      # Extractor interface + offline rule-based extractor
+  algorithms.py   # PageRank, shortest-path, community detection (from scratch)
+  index.py        # vector and TF-IDF keyword indexes
+  retriever.py    # hybrid graph + vector retrieval with reasoning paths
+  llm.py          # optional OpenAI-compatible answerer, offline fallback
+  engine.py       # GraphRAG facade: build(docs) / query(question)
+  cli.py          # cairn build / ask / serve
+  server/         # FastAPI app + force-directed graph explorer (static UI)
 tests/            # unit tests for every module
-data/             # sample corpus (added with the query engine)
+data/computing/   # bundled public-domain corpus on the history of computing
+examples/         # runnable Python examples
 ```
 
 ## License
